@@ -14,7 +14,10 @@
 	check-format \
 	check-all \
 	migration \
-	coverage
+	coverage \
+	docker-dev-build \
+	docker-dev-up \
+	docker-dev-down
 
 CARGO_VERSION := $(shell grep '^version' Cargo.toml | sed -E 's/version *= *"([^"]+)"/\1/')
 MAJOR        := $(word 1,$(subst ., ,$(CARGO_VERSION)))
@@ -25,13 +28,24 @@ DATE = $(shell date +"%Y%m%d")
 help:
 	@echo "Available targets:"
 	@echo "  help              Show this help"
-	@echo "  run-db            Start PostgreSQL (docker)"
-	@echo "  run-zitadel-db    Start Zitadel PostgreSQL (docker)"
-	@echo "  run-redis         Start Redis (docker)"
-	@echo "  run-zitadel       Start Zitadel (docker)"
-	@echo "  run-graphql-api   Run GraphQL API (cargo)"
-	@echo "  run-export-api    Run export API (cargo)"
+	@echo ""
+	@echo "  Docker (development):"
+	@echo "  docker-dev-build  Build development containers"
+	@echo "  docker-dev-up     Start all development services"
+	@echo "  docker-dev-down   Stop all development services"
+	@echo ""
+	@echo "  Infrastructure (docker):"
+	@echo "  run-db            Start PostgreSQL"
+	@echo "  run-zitadel-db    Start Zitadel PostgreSQL"
+	@echo "  run-redis         Start Redis"
+	@echo "  run-zitadel       Start Zitadel"
+	@echo ""
+	@echo "  Application (cargo):"
+	@echo "  run-graphql-api   Run GraphQL API"
+	@echo "  run-export-api    Run export API"
 	@echo "  build             Build the workspace"
+	@echo ""
+	@echo "  Quality:"
 	@echo "  test              Run tests"
 	@echo "  coverage          Run test coverage (cargo llvm-cov)"
 	@echo "  check             Run cargo check"
@@ -39,6 +53,8 @@ help:
 	@echo "  format            Format code with cargo fmt"
 	@echo "  check-format      Check formatting"
 	@echo "  check-all         Run tests, clippy, and formatting checks"
+	@echo ""
+	@echo "  Other:"
 	@echo "  migration         Create a database migration"
 
 run-db:
@@ -89,4 +105,13 @@ migration:
 	mkdir -p $$dir; \
 	touch $$dir/up.sql; \
 	touch $$dir/down.sql;
+
+docker-dev-build:
+	docker compose -f docker-compose.dev.yml build
+
+docker-dev-up:
+	docker compose -f docker-compose.dev.yml up
+
+docker-dev-down:
+	docker compose -f docker-compose.dev.yml down
 

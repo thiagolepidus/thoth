@@ -25,41 +25,56 @@ For more information about Thoth, its data and metadata formats, and more, see t
 
 ## Getting Started
 
-### Requirements
+### Running with Docker (full development environment)
 
-- [Rustup](https://rustup.rs/)
-- Stable Toolchain: `rustup default stable`
-- A PostgreSQL database (included in docker-compose.yml if ran using docker)
+This setup runs **everything** inside Docker containers: PostgreSQL, Redis, Zitadel (authentication), the GraphQL API, and the Export API.
+
+#### Config
+
+```sh
+git clone https://github.com/thoth-pub/thoth.git
+cd thoth
+cp .env.dev.example .env.dev  # Edit the credentials in .env.dev if needed
+```
+
+#### Build and run
+
+```sh
+make docker-dev-build
+make docker-dev-up
+```
+
+or directly:
+
+```sh
+docker compose -f docker-compose.dev.yml build
+docker compose -f docker-compose.dev.yml up
+```
+
+To stop the services:
+
+```sh
+make docker-dev-down
+```
+
+Once running, the services will be available at:
+
+| Service | URL |
+|---|---|
+| GraphQL API | http://localhost:8000 |
+| GraphiQL | http://localhost:8000/graphiql |
+| Export API | http://localhost:8181 |
+| Zitadel | http://localhost:8282 |
+
+### Running with Cargo (hybrid setup)
+
+This setup runs the infrastructure (PostgreSQL, Redis, Zitadel) in Docker, but compiles and runs the Thoth application locally with Cargo.
+
+#### Requirements
+
+- [Rustup](https://rustup.rs/) with the stable toolchain: `rustup default stable`
 - `libssl-dev`
-
-### Running with docker (development)
-
-#### Config
-```sh
-git clone https://github.com/thoth-pub/thoth.git
-cd thoth
-cp .env.example .env  # Edit the credentials in .env
-```
-#### Run
-```sh
-make docker-dev
-```
-or
-```sh
-docker-compose -f docker-compose.dev.yml build
-docker-compose -f docker-compose.dev.yml up
-```
-
-### Running with docker (production)
-
-```sh
-git clone https://github.com/thoth-pub/thoth.git
-cd thoth
-cp .env.example .env  # Edit the credentials in .env
-docker-compose up
-```
-
-### Running with rust (cargo)
+- Docker and Docker Compose (for infrastructure services)
 
 #### Config
 
@@ -69,36 +84,17 @@ cd thoth
 cp .env.example .env  # Edit the credentials in .env
 ```
 
-#### Creating Postgres DB and User
+#### Start infrastructure services
 
-```
-psql
-psql -U postgres
-CREATE ROLE thoth SUPERUSER LOGIN PASSWORD 'thoth';
-CREATE DATABASE thoth WITH OWNER thoth;
-```
-
-Exit the psql command line with:
-
-```\q```
-
-An example of a .env file:
-
-```
-THOTH_GRAPHQL_API=http://localhost:8000
-# THOTH_EXPORT_API is used at compile time, must be a public facing URL
-THOTH_EXPORT_API=http://localhost:8181
-# Authentication cookie domain
-THOTH_DOMAIN=localhost
-# Full postgres URL (With the role and db we created in the orevious step, it will look like this)
-DATABASE_URL=postgres://thoth:thoth@localhost/thoth
-# Authentication cookie secret key (can be any string really)
-SECRET_KEY=we_like_s%_books_255
-# Logging level
-RUST_LOG=info
+```sh
+make run-db      # PostgreSQL (port 5432)
+make run-redis   # Redis (port 6379)
+make run-zitadel # Zitadel (port 8282) — requires `make run-zitadel-db` first
 ```
 
 #### GraphQL API
+
+Runs database migrations and starts the GraphQL API server on port 8000:
 
 ```sh
 cargo run init
@@ -106,19 +102,27 @@ cargo run init
 
 #### Export API
 
+Starts the metadata export REST API on port 8181:
+
 ```sh
 cargo run start export-api
 ```
 
-### Building with docker
+### Building with Docker (production)
 
-The wasm APP needs to know the endpoint the API will be running at compile time, we must provide `THOTH_API` as a build argument to the docker daemon upon build:
+The Export API URL must be provided at compile time as a build argument:
 
-```
+```sh
 docker build \
-    --build-arg THOTH_GRAPHQL_API=https://api.thoth.pub \
     --build-arg THOTH_EXPORT_API=https://export.thoth.pub \
     . -t thoth-pub/thoth
+```
+
+Then run with the infrastructure services:
+
+```sh
+cp .env.example .env  # Edit the credentials in .env
+docker compose up
 ```
 
 ## Acknowledgements

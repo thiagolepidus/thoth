@@ -1,5 +1,7 @@
 .env
+.env.*
 .env.example
+.env.dev.example
 .git
 .github
 .gitignore
@@ -9,7 +11,9 @@ db/
 LICENSE
 README.md
 Dockerfile
+Dockerfile.dev
 Makefile
 docker-compose.yml
+docker-compose.dev.yml
 CHANGELOG.md
 

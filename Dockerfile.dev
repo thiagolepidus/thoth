@@ -1,0 +1,30 @@
+FROM ghcr.io/thoth-pub/muslrust AS build
+
+ARG THOTH_EXPORT_API=http://localhost:8181
+ENV THOTH_EXPORT_API=${THOTH_EXPORT_API}
+
+# Get source
+COPY . .
+
+# Build Thoth in debug mode (faster compilation for development)
+RUN cargo build
+
+FROM scratch
+
+# Get thoth binary
+COPY --from=build \
+    /volume/target/x86_64-unknown-linux-musl/debug/thoth /
+
+# Get CA certificates
+COPY --from=build \
+    /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+
+# Expose thoth's default ports
+EXPOSE 8000
+EXPOSE 8181
+
+# Make thoth our default binary
+ENTRYPOINT ["/thoth"]
+
+# By default run `thoth init` (runs migrations and starts the server on port 8000)
+CMD ["init"]
