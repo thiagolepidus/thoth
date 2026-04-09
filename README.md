@@ -29,49 +29,51 @@ For more information about Thoth, its data and metadata formats, and more, see t
 
 - [Rustup](https://rustup.rs/)
 - Stable Toolchain: `rustup default stable`
-- A PostgreSQL database (included in docker-compose.yml if ran using docker)
+- Docker with Compose support
+- A PostgreSQL database (included in `docker-compose.yml`)
 - `libssl-dev`
+- `libpq-dev` (or your platform's PostgreSQL client headers)
 
-### Running with docker (development)
+### Running the GraphQL API locally
 
-#### Config
-```sh
-git clone https://github.com/thoth-pub/thoth.git
-cd thoth
-cp .env.example .env  # Edit the credentials in .env
-```
-#### Run
-```sh
-make docker-dev
-```
-or
-```sh
-docker-compose -f docker-compose.dev.yml build
-docker-compose -f docker-compose.dev.yml up
-```
+The current development workflow is:
 
-### Running with docker (production)
+- infrastructure with Docker Compose (`db`, `zitadel-db`, `zitadel`)
+- application with Cargo (`cargo run init`)
+
+`Redis` is only required for the export API and cache commands. It is not required to boot the GraphQL API.
+
+#### 1. Clone and configure the project
 
 ```sh
 git clone https://github.com/thoth-pub/thoth.git
 cd thoth
-cp .env.example .env  # Edit the credentials in .env
-docker-compose up
+cp .env.example .env
 ```
 
-### Running with rust (cargo)
+Edit `.env` and review the following values:
 
-#### Config
+- `THOTH_GRAPHQL_API=http://localhost:8000`
+- `DATABASE_URL=postgres://thoth:thoth@localhost/thoth`
+- `ZITADEL_URL=http://localhost:8282`
+- `ZITADEL_MASTERKEY=<any long random string>`
+- `AWS_ACCESS_KEY_ID=dummy`
+- `AWS_SECRET_ACCESS_KEY=dummy`
+- `AWS_REGION=us-east-1`
+
+`PRIVATE_KEY` is required by the current GraphQL server startup path and is generated later by `cargo run -- zitadel setup`.
+
+#### 2. Start PostgreSQL
+
+If you want to use the Compose database, uncomment the Docker-specific `DATABASE_URL` and `POSTGRES_*` values in `.env`, then run:
 
 ```sh
-git clone https://github.com/thoth-pub/thoth.git
-cd thoth
-cp .env.example .env  # Edit the credentials in .env
+make run-db
 ```
 
-#### Creating Postgres DB and User
+If you prefer a local PostgreSQL instance outside Docker, create a matching role and database:
 
-```
+```sql
 psql
 psql -U postgres
 CREATE ROLE thoth SUPERUSER LOGIN PASSWORD 'thoth';
@@ -82,37 +84,60 @@ Exit the psql command line with:
 
 ```\q```
 
-An example of a .env file:
+#### 3. Start Zitadel
 
-```
-THOTH_GRAPHQL_API=http://localhost:8000
-# THOTH_EXPORT_API is used at compile time, must be a public facing URL
-THOTH_EXPORT_API=http://localhost:8181
-# Authentication cookie domain
-THOTH_DOMAIN=localhost
-# Full postgres URL (With the role and db we created in the orevious step, it will look like this)
-DATABASE_URL=postgres://thoth:thoth@localhost/thoth
-# Authentication cookie secret key (can be any string really)
-SECRET_KEY=we_like_s%_books_255
-# Logging level
-RUST_LOG=info
+```sh
+make run-zitadel-db
+make run-zitadel
 ```
 
-#### GraphQL API
+Open `http://localhost:8282` and complete the initial Zitadel setup. Then create an admin Personal Access Token and add it to `.env` as `THOTH_PAT`.
+
+#### 4. Generate the GraphQL API private key
+
+Run:
+
+```sh
+cargo run -- zitadel setup
+```
+
+The command prints a `PRIVATE_KEY=...` line. Copy that value into `.env`.
+
+#### 5. Run database migrations and start the GraphQL API
 
 ```sh
 cargo run init
 ```
 
-#### Export API
+This starts the server on `http://localhost:8000` by default.
+
+Useful endpoints:
+
+- `http://localhost:8000/`
+- `http://localhost:8000/graphql`
+- `http://localhost:8000/graphiql`
+- `http://localhost:8000/schema.graphql`
+
+### Running the export API locally
+
+The export API requires Redis in addition to the GraphQL stack.
 
 ```sh
+make run-redis
 cargo run start export-api
 ```
 
-### Building with docker
+### Running with Docker Compose only
 
-The wasm APP needs to know the endpoint the API will be running at compile time, we must provide `THOTH_API` as a build argument to the docker daemon upon build:
+`docker-compose.dev.yml` and `make docker-dev` are no longer part of the current repository state. Use the current Compose services directly:
+
+```sh
+docker compose up db zitadel-db zitadel redis
+```
+
+### Building with Docker
+
+The wasm app needs to know the endpoint the API will be running at compile time, so provide both API URLs as build arguments:
 
 ```
 docker build \
